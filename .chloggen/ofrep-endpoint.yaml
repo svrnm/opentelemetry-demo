@@ -1,0 +1,8 @@
+change_type: enhancement
+component: checkout, product-catalog, email, payment, agent, load-generator
+note: Support an optional `OFREP_ENDPOINT` environment variable with the full OFREP base URL
+issues: [4287]
+subtext: |-
+  When `OFREP_ENDPOINT` is set and non-empty it is used instead of
+  `http://$FLAGD_HOST:$FLAGD_OFREP_PORT`, for example when flagd is reachable
+  only through an HTTPS URL. Defaults are unchanged.

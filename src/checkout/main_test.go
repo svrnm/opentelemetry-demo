@@ -9,10 +9,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/open-feature/go-sdk/openfeature"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/health"
@@ -190,5 +192,31 @@ func TestNewFeatureFlagProviderOfrepDefaults(t *testing.T) {
 	}
 	if got := provider.Metadata().Name; got != "OpenFeature Remote Evaluation Protocol Provider" {
 		t.Fatalf("provider = %q, want OFREP provider", got)
+	}
+}
+
+func TestNewFeatureFlagProviderOfrepEndpoint(t *testing.T) {
+	for _, suffix := range []string{"", "/"} {
+		t.Run("suffix "+suffix, func(t *testing.T) {
+			var gotPath string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath = r.URL.Path
+				http.NotFound(w, r)
+			}))
+			defer srv.Close()
+
+			t.Setenv("FLAGD_PROTOCOL", "ofrep")
+			t.Setenv("FLAGD_HOST", "unused.invalid")
+			t.Setenv("FLAGD_OFREP_PORT", "1")
+			t.Setenv("OFREP_ENDPOINT", " "+srv.URL+suffix+" ")
+			provider, err := newFeatureFlagProvider()
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			provider.BooleanEvaluation(context.Background(), "some-flag", false, openfeature.FlattenedContext{})
+			if want := "/ofrep/v1/evaluate/flags/some-flag"; gotPath != want {
+				t.Fatalf("request path = %q, want %q", gotPath, want)
+			}
+		})
 	}
 }
